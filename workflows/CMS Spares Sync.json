@@ -1,0 +1,387 @@
+{
+  "name": "CMS Spares Sync",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "csv",
+        "options": {
+          "encoding": "utf8",
+          "fileName": "spares.csv"
+        }
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1088,
+        0
+      ],
+      "id": "b8e549d8-6657-4a40-87c0-1b52d25fc520",
+      "name": "Convert to File"
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "spares",
+          "mode": "list",
+          "cachedResultName": "spares"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "spare_code": "={{ $json.spareCode }}",
+            "spare_name": "={{ $json.spareName }}",
+            "spare_description": "={{ $json.spareDescription }}",
+            "spare_type": "={{ $json.spareType }}",
+            "spare_status": "={{ $json.spareStatus }}",
+            "price": "={{ $json.price }}",
+            "quantity": "={{ $json.quantity }}",
+            "updated_at": "={{ String($json.updatedAt) }}",
+            "updated_at_raw": "={{ String($json.updatedAt) }}"
+          },
+          "matchingColumns": [
+            "spare_code"
+          ],
+          "schema": [
+            {
+              "id": "spare_code",
+              "displayName": "spare_code",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "spare_name",
+              "displayName": "spare_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "spare_description",
+              "displayName": "spare_description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "spare_type",
+              "displayName": "spare_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "spare_status",
+              "displayName": "spare_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "price",
+              "displayName": "price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "quantity",
+              "displayName": "quantity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "updated_at_raw",
+              "displayName": "updated_at_raw",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        448,
+        0
+      ],
+      "id": "62bcd2b1-ccb9-4bfd-8a08-d42fa4f385a1",
+      "name": "Upsert Current Spares",
+      "credentials": {
+        "postgres": {
+          "id": "8K0D3hA0aoPCoNaP",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "spares",
+          "mode": "list",
+          "cachedResultName": "spares"
+        },
+        "returnAll": true,
+        "sort": {
+          "values": [
+            {
+              "column": "spare_code"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        672,
+        0
+      ],
+      "id": "ec9c52f7-ad83-45ae-b820-d53b1f748ce8",
+      "name": "Get Spares for Export",
+      "executeOnce": true,
+      "credentials": {
+        "postgres": {
+          "id": "8K0D3hA0aoPCoNaP",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(({ json }) => {\n  const values = [\n    json.spare_code,\n    json.spare_name,\n    json.spare_description,\n    json.spare_type,\n    json.spare_status,\n    json.price,\n    json.quantity,\n    json.updated_at_raw ?? json.updated_at,\n  ];\n\n  return values.map(value => {\n    const s = value == null ? '' : String(value);\n    return /[;\"\\r\\n]/.test(s)\n      ? `\"${s.replace(/\"/g, '\"\"')}\"`\n      : s;\n  }).join(';');\n});\n\nreturn [{ json: { csv: rows.join('\\n') } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        864,
+        0
+      ],
+      "id": "a1e3441d-9c85-4c97-b6dd-cf2dccd9c382",
+      "name": "Build CSV Content"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://77.67.89.207:8080/report/csv",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "text/csv; charset=utf-8"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1328,
+        0
+      ],
+      "id": "6bbe1352-25ff-45b8-b86d-639bafa4e708",
+      "name": "Upload CSV Report",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "aLZjRRBoQEBHFGVH",
+          "name": "Bearer Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "62882a27-a409-4e67-b7f5-09bae2d34833",
+      "name": "Start CMS Sync"
+    },
+    {
+      "parameters": {
+        "url": "http://77.67.89.207:8080/cms/spares",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "page",
+              "value": "0"
+            },
+            {
+              "name": "size",
+              "value": "10"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "parameters": {
+                "parameters": [
+                  {
+                    "name": "page",
+                    "value": "={{ $pageCount }}"
+                  }
+                ]
+              },
+              "limitPagesFetched": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "925f420f-dbf3-4375-ad93-05b844c92d07",
+      "name": "Fetch CMS Spares",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "TV24AAnlTW1xhP2M",
+          "name": "Unnamed credential"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Convert to File": {
+      "main": [
+        [
+          {
+            "node": "Upload CSV Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Current Spares": {
+      "main": [
+        [
+          {
+            "node": "Get Spares for Export",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Spares for Export": {
+      "main": [
+        [
+          {
+            "node": "Build CSV Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build CSV Content": {
+      "main": [
+        [
+          {
+            "node": "Convert to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start CMS Sync": {
+      "main": [
+        [
+          {
+            "node": "Fetch CMS Spares",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch CMS Spares": {
+      "main": [
+        [
+          {
+            "node": "Upsert Current Spares",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "b2a4e617-ba78-4945-8ce0-b843515fcdcd",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a4628c2a3e6c1de4eb196cb1b3fc972c417283fc28d7a9f02ccb026d507ce067"
+  },
+  "nodeGroups": [],
+  "id": "zDkCNQMpmK9RntCr",
+  "tags": []
+}

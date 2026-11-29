@@ -1,0 +1,299 @@
+{
+  "name": "CMS TO Postgres History",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "CREATE UNIQUE INDEX IF NOT EXISTS ux_spares_history_code_updated\nON public.spares_history (spare_code, updated_at_raw);",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        224,
+        0
+      ],
+      "id": "97ce1fd0-3f87-498b-b474-4d357fb31da5",
+      "name": "Create History Index",
+      "credentials": {
+        "postgres": {
+          "id": "8K0D3hA0aoPCoNaP",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const records = $input.all().map(item => item.json);\n\nconst codes = records.map(record => record.spareCode);\n\nreturn [{\n  json: {\n    records,\n    codes\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "90ddf87e-4692-4827-b176-2923bf89f7a7",
+      "name": "Prepare CMS Data"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "2250e0b6-d6e4-4347-ada4-0420fdcdb505",
+              "leftValue": "={{ $json.records.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        736,
+        224
+      ],
+      "id": "a91a60ce-fb21-48e6-9afc-3c8d841dea73",
+      "name": "Check CMS Data"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.spares_history (\n    spare_code,\n    spare_name,\n    spare_description,\n    spare_type,\n    spare_status,\n    price,\n    quantity,\n    updated_at_raw,\n    is_deleted\n)\nSELECT\n    x.\"spareCode\",\n    x.\"spareName\",\n    x.\"spareDescription\",\n    x.\"spareType\",\n    x.\"spareStatus\",\n    x.price,\n    x.quantity,\n    x.\"updatedAt\",\n    FALSE\nFROM jsonb_to_recordset($1::jsonb) AS x(\n    \"spareCode\" TEXT,\n    \"spareName\" TEXT,\n    \"spareDescription\" TEXT,\n    \"spareType\" TEXT,\n    \"spareStatus\" TEXT,\n    price NUMERIC,\n    quantity INTEGER,\n    \"updatedAt\" TEXT\n)\nON CONFLICT (spare_code, updated_at_raw) DO NOTHING;",
+        "options": {
+          "queryReplacement": "={{ [JSON.stringify($('Prepare CMS Data').first().json.records)] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        896,
+        0
+      ],
+      "id": "77b30d94-081b-40e4-85a8-7ad73206a32e",
+      "name": "Save Spare History",
+      "credentials": {
+        "postgres": {
+          "id": "8K0D3hA0aoPCoNaP",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE public.spares_history AS h\nSET is_deleted = NOT EXISTS (\n    SELECT 1\n    FROM jsonb_array_elements_text($1::jsonb) AS c(code)\n    WHERE c.code = h.spare_code\n);",
+        "options": {
+          "queryReplacement": "={{ [JSON.stringify($('Prepare CMS Data').first().json.codes)] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        1120,
+        0
+      ],
+      "id": "a68842ff-71cc-442b-9c5a-e3f6ca7fe184",
+      "name": "Mark Deleted Spares",
+      "credentials": {
+        "postgres": {
+          "id": "8K0D3hA0aoPCoNaP",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.spares (\n    spare_code,\n    spare_name,\n    spare_description,\n    spare_type,\n    spare_status,\n    price,\n    quantity,\n    updated_at,\n    updated_at_raw\n)\nSELECT\n    x.\"spareCode\",\n    x.\"spareName\",\n    x.\"spareDescription\",\n    x.\"spareType\",\n    x.\"spareStatus\",\n    x.price,\n    x.quantity,\n    x.\"updatedAt\",\n    x.\"updatedAt\"\nFROM jsonb_to_recordset($1::jsonb) AS x(\n    \"spareCode\" TEXT,\n    \"spareName\" TEXT,\n    \"spareDescription\" TEXT,\n    \"spareType\" TEXT,\n    \"spareStatus\" TEXT,\n    price NUMERIC,\n    quantity INTEGER,\n    \"updatedAt\" TEXT\n)\nON CONFLICT (spare_code) DO UPDATE SET\n    spare_name = EXCLUDED.spare_name,\n    spare_description = EXCLUDED.spare_description,\n    spare_type = EXCLUDED.spare_type,\n    spare_status = EXCLUDED.spare_status,\n    price = EXCLUDED.price,\n    quantity = EXCLUDED.quantity,\n    updated_at = EXCLUDED.updated_at,\n    updated_at_raw = EXCLUDED.updated_at_raw;",
+        "options": {
+          "queryReplacement": "={{ [JSON.stringify($('Prepare CMS Data').first().json.records)] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        1344,
+        0
+      ],
+      "id": "4ec3fc99-0c5d-4f51-98e9-b6293902a536",
+      "name": "Update Current Spares",
+      "credentials": {
+        "postgres": {
+          "id": "8K0D3hA0aoPCoNaP",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "9fdd39fc-354d-4d12-be44-53790d18eed2",
+      "name": "Start History Sync"
+    },
+    {
+      "parameters": {
+        "url": "http://77.67.89.207:8080/cms/spares",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "page",
+              "value": "0"
+            },
+            {
+              "name": "size",
+              "value": "10"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "parameters": {
+                "parameters": [
+                  {
+                    "name": "page",
+                    "value": "={{ $pageCount }}"
+                  }
+                ]
+              },
+              "limitPagesFetched": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        448,
+        0
+      ],
+      "id": "6562632e-bd9b-4f80-a0b6-08788bce7470",
+      "name": "Fetch CMS Spares",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "TV24AAnlTW1xhP2M",
+          "name": "Unnamed credential"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Create History Index": {
+      "main": [
+        [
+          {
+            "node": "Fetch CMS Spares",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare CMS Data": {
+      "main": [
+        [
+          {
+            "node": "Check CMS Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check CMS Data": {
+      "main": [
+        [
+          {
+            "node": "Save Spare History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Spare History": {
+      "main": [
+        [
+          {
+            "node": "Mark Deleted Spares",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Deleted Spares": {
+      "main": [
+        [
+          {
+            "node": "Update Current Spares",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start History Sync": {
+      "main": [
+        [
+          {
+            "node": "Create History Index",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch CMS Spares": {
+      "main": [
+        [
+          {
+            "node": "Prepare CMS Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Current Spares": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "939c9065-d6db-4bed-9fb6-2ad13b1375af",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a4628c2a3e6c1de4eb196cb1b3fc972c417283fc28d7a9f02ccb026d507ce067"
+  },
+  "nodeGroups": [],
+  "id": "LcuMZxDIYwH9oYMv",
+  "tags": []
+}

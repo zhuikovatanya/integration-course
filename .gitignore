@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+*.secret
+credentials.json
+.n8n/
+node_modules/
+backups/
